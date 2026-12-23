@@ -2,6 +2,7 @@
 
 A Computer Networks capstone project implementing a **Python TCP/HTTP web server**, **UDP echo server**, **HTTP caching proxy server**, and **dual-mode TCP/UDP client** from raw sockets.
 
+**Live Website:** [https://akshit19671.github.io/network-proxy-suite/](https://akshit19671.github.io/network-proxy-suite/)  
 **Portfolio:** [https://akshit19671.github.io/portfolio/](https://akshit19671.github.io/portfolio/)  
 **Repository:** [https://github.com/Akshit19671/network-proxy-suite](https://github.com/Akshit19671/network-proxy-suite)
 

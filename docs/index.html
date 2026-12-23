@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Network Server &amp; Proxy Suite — Interactive Simulator</title>
+    <style>
+      :root { --bg:#050b09; --card:#0c1713; --border:rgba(52,211,153,0.25); --accent:#34d399; --text:#f1f5f9; --muted:#94a3b8; }
+      * { box-sizing:border-box; margin:0; padding:0; }
+      body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:28px; }
+      .wrap { max-width:960px; margin:0 auto; }
+      h1 { font-size:2rem; margin-bottom:8px; }
+      .sub { color:var(--muted); margin-bottom:24px; }
+      .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:20px; }
+      .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; }
+      .btn { padding:10px 14px; border-radius:10px; border:none; background:var(--accent); color:#05140e; font-weight:700; cursor:pointer; margin-right:8px; margin-top:10px; }
+      .term { background:#020504; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:16px; font-family:ui-monospace,monospace; font-size:0.86rem; line-height:1.6; min-height:190px; white-space:pre-wrap; color:#a7f3d0; }
+      a { color:var(--accent); }
+      @media (max-width:740px) { .grid { grid-template-columns:1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Network Server &amp; Proxy Suite</h1>
+      <p class="sub">Interactive protocol simulator for the Python TCP/HTTP server, UDP echo server, and TTL caching proxy. <a href="https://github.com/Akshit19671/network-proxy-suite" target="_blank">View Python Source on GitHub &rarr;</a></p>
+
+      <div class="grid">
+        <div class="card">
+          <h3>TCP / HTTP Caching Proxy (Port 8888 &rarr; 8080)</h3>
+          <p style="color:var(--muted);font-size:0.9rem;margin-top:6px;">First request hits upstream (`PROXY MISS`), subsequent requests within 30s TTL return from cache (`PROXY HIT`).</p>
+          <button class="btn" onclick="simTcp()">GET / HTTP/1.1</button>
+          <button class="btn" style="background:rgba(255,255,255,0.12);color:#fff;" onclick="resetCache()">Clear Proxy Cache</button>
+        </div>
+        <div class="card">
+          <h3>UDP Echo Server (Port 9090)</h3>
+          <p style="color:var(--muted);font-size:0.9rem;margin-top:6px;">Stateless datagram round-trip test via <code>dual_client.py --mode udp</code>.</p>
+          <input id="udp-msg" value="Ping Network Suite!" style="margin-top:10px;width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.05);color:#fff;" />
+          <button class="btn" onclick="simUdp()">Send UDP Datagram</button>
+        </div>
+      </div>
+
+      <div id="term" class="term">[READY] Python Network Suite Simulator initialized...
+</div>
+    </div>
+    <script>
+      let cached = false;
+      const term = document.getElementById('term');
+      const log = (line) => { term.textContent += line + '\n'; term.scrollTop = term.scrollHeight; };
+      window.simTcp = () => {
+        if (!cached) {
+          log('[PROXY MISS] GET / HTTP/1.1 -> forwarding to 127.0.0.1:8080');
+          log('[TCP/HTTP] 200 OK (served from upstream, cached for 30s)');
+          cached = true;
+        } else {
+          log('[PROXY HIT] GET / HTTP/1.1 -> 200 OK (0.4ms from TTL cache)');
+        }
+      };
+      window.resetCache = () => { cached = false; log('[PROXY] Cache cleared.'); };
+      window.simUdp = () => {
+        const m = document.getElementById('udp-msg').value || 'Ping';
+        log(`[UDP] Sent to 127.0.0.1:9090 -> Echo: "${m}"`);
+      };
+    </script>
+  </body>
+</html>
