@@ -3,63 +3,475 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Network Server &amp; Proxy Suite — Interactive Simulator</title>
+    <title>NetSuite Lab — Python Network Server &amp; Caching Proxy Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
     <style>
-      :root { --bg:#050b09; --card:#0c1713; --border:rgba(52,211,153,0.25); --accent:#34d399; --text:#f1f5f9; --muted:#94a3b8; }
-      * { box-sizing:border-box; margin:0; padding:0; }
-      body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:28px; }
-      .wrap { max-width:960px; margin:0 auto; }
-      h1 { font-size:2rem; margin-bottom:8px; }
-      .sub { color:var(--muted); margin-bottom:24px; }
-      .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:20px; }
-      .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; }
-      .btn { padding:10px 14px; border-radius:10px; border:none; background:var(--accent); color:#05140e; font-weight:700; cursor:pointer; margin-right:8px; margin-top:10px; }
-      .term { background:#020504; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:16px; font-family:ui-monospace,monospace; font-size:0.86rem; line-height:1.6; min-height:190px; white-space:pre-wrap; color:#a7f3d0; }
-      a { color:var(--accent); }
-      @media (max-width:740px) { .grid { grid-template-columns:1fr; } }
+      :root {
+        --bg: #040908;
+        --surface: #0a1311;
+        --surface-2: #101e1a;
+        --border: rgba(52, 211, 153, 0.16);
+        --text: #ecfdf5;
+        --muted: #86a39a;
+        --green: #34d399;
+        --cyan: #22d3ee;
+        --amber: #fbbf24;
+        --rose: #fb7185;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+      .topbar {
+        position: sticky; top: 0; z-index: 40;
+        background: rgba(4, 9, 8, 0.88); backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border);
+      }
+      .top-wrap {
+        max-width: 1260px; margin: 0 auto; padding: 14px 24px;
+        display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.08rem; }
+      .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+      .nav-links { display: flex; gap: 14px; align-items: center; font-size: 0.84rem; }
+      .nav-links a { color: var(--muted); text-decoration: none; font-weight: 500; }
+      .nav-links a:hover { color: var(--green); }
+
+      .wrap { max-width: 1260px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 20px; }
+
+      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+      .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+      .kpi-val { font-size: 1.8rem; font-weight: 700; margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+      .kpi-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+      .main-grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 18px; }
+      .card-title { font-size: 0.94rem; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+      /* Topology SVG */
+      .topo-box { background: #030706; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+      .pkt-dot { transition: opacity 0.2s; }
+
+      /* Request Builder */
+      .req-form { display: flex; flex-direction: column; gap: 10px; }
+      .req-row { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+      select, input[type="text"] {
+        background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+        padding: 9px 11px; border-radius: 8px; font: inherit; font-size: 0.86rem; outline: none;
+      }
+      select:focus, input:focus { border-color: var(--green); }
+      .check-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; color: var(--muted); }
+      .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn {
+        padding: 9px 14px; border-radius: 8px; border: none; background: var(--green);
+        color: #03150e; font-weight: 700; font-size: 0.84rem; cursor: pointer;
+      }
+      .btn-ghost {
+        padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+        background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.8rem; cursor: pointer;
+      }
+      .btn-ghost:hover { border-color: var(--green); }
+
+      /* Tables */
+      .table-wrap { overflow-x: auto; max-height: 280px; overflow-y: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+      th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(52, 211, 153, 0.1); }
+      th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; position: sticky; top: 0; background: var(--surface); }
+      tbody tr { cursor: pointer; }
+      tbody tr:hover { background: rgba(52, 211, 153, 0.07); }
+      tbody tr.selected { background: rgba(52, 211, 153, 0.14); }
+
+      .pill { font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; font-family: 'JetBrains Mono', monospace; }
+      .p-hit { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+      .p-miss { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+      .p-udp { background: rgba(34, 211, 238, 0.16); color: var(--cyan); }
+      .p-err { background: rgba(251, 113, 133, 0.16); color: var(--rose); }
+
+      .inspector-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      pre.code-box {
+        background: #020504; border: 1px solid var(--border); border-radius: 10px;
+        padding: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+        line-height: 1.55; color: #a7f3d0; overflow-x: auto; max-height: 280px;
+      }
+
+      .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+      .tab { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 0.78rem; font-family: 'JetBrains Mono', monospace; cursor: pointer; }
+      .tab.active { background: var(--green); color: #03150e; border-color: var(--green); font-weight: 700; }
+
+      /* Latency chart */
+      .lat-bars { display: flex; flex-direction: column; gap: 10px; }
+      .lat-row { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }
+      .lat-track { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+      .lat-fill { height: 100%; border-radius: 999px; }
+
+      @media (max-width: 960px) {
+        .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        .main-grid, .inspector-grid { grid-template-columns: 1fr; }
+      }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <h1>Network Server &amp; Proxy Suite</h1>
-      <p class="sub">Interactive protocol simulator for the Python TCP/HTTP server, UDP echo server, and TTL caching proxy. <a href="https://github.com/Akshit19671/network-proxy-suite" target="_blank">View Python Source on GitHub &rarr;</a></p>
-
-      <div class="grid">
-        <div class="card">
-          <h3>TCP / HTTP Caching Proxy (Port 8888 &rarr; 8080)</h3>
-          <p style="color:var(--muted);font-size:0.9rem;margin-top:6px;">First request hits upstream (`PROXY MISS`), subsequent requests within 30s TTL return from cache (`PROXY HIT`).</p>
-          <button class="btn" onclick="simTcp()">GET / HTTP/1.1</button>
-          <button class="btn" style="background:rgba(255,255,255,0.12);color:#fff;" onclick="resetCache()">Clear Proxy Cache</button>
+    <header class="topbar">
+      <div class="top-wrap">
+        <div class="brand">
+          <span class="status-dot"></span>
+          <span>NetSuite Lab</span>
+          <span class="pill p-hit">SOCKETS ONLINE</span>
         </div>
-        <div class="card">
-          <h3>UDP Echo Server (Port 9090)</h3>
-          <p style="color:var(--muted);font-size:0.9rem;margin-top:6px;">Stateless datagram round-trip test via <code>dual_client.py --mode udp</code>.</p>
-          <input id="udp-msg" value="Ping Network Suite!" style="margin-top:10px;width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.05);color:#fff;" />
-          <button class="btn" onclick="simUdp()">Send UDP Datagram</button>
+        <div class="nav-links">
+          <span class="mono" style="color:var(--muted);font-size:0.78rem;">HTTP :8080 &bull; PROXY :8888 &bull; UDP :9090</span>
+          <a href="https://github.com/Akshit19671/network-proxy-suite" target="_blank" rel="noreferrer">GitHub Source &rarr;</a>
+          <a href="https://akshit19671.github.io/portfolio/" target="_blank" rel="noreferrer">Portfolio</a>
         </div>
       </div>
+    </header>
 
-      <div id="term" class="term">[READY] Python Network Suite Simulator initialized...
-</div>
-    </div>
+    <main class="wrap">
+      <!-- KPIs -->
+      <section class="kpi-grid">
+        <article class="card">
+          <div class="kpi-label">Total Packets</div>
+          <div class="kpi-val" id="kpi-total">0</div>
+          <div class="kpi-sub">TCP/HTTP &amp; UDP traffic</div>
+        </article>
+        <article class="card">
+          <div class="kpi-label">Proxy Cache Hit Rate</div>
+          <div class="kpi-val" style="color:var(--green);" id="kpi-hit-rate">0%</div>
+          <div class="kpi-sub" id="kpi-hits-sub">0 hits / 0 misses</div>
+        </article>
+        <article class="card">
+          <div class="kpi-label">Avg Latency Saved</div>
+          <div class="kpi-val" style="color:var(--cyan);" id="kpi-saved">0 ms</div>
+          <div class="kpi-sub">Cache vs upstream TCP/HTTP</div>
+        </article>
+        <article class="card">
+          <div class="kpi-label">Active Cache Keys</div>
+          <div class="kpi-val" style="color:var(--amber);" id="kpi-cache-count">0</div>
+          <div class="kpi-sub">Live TTL countdown active</div>
+        </article>
+      </section>
+
+      <!-- Topology + Request Builder -->
+      <section class="main-grid">
+        <article class="card">
+          <div class="card-title">
+            <span>Live Protocol Topology</span>
+            <span class="mono" style="font-size:0.74rem;color:var(--muted);" id="topo-status">Idle — send a packet</span>
+          </div>
+          <div class="topo-box">
+            <svg viewBox="0 0 640 220" style="width:100%;height:auto;" id="topo-svg">
+              <!-- Wires -->
+              <line x1="120" y1="110" x2="290" y2="70" stroke="rgba(52,211,153,0.35)" stroke-width="2" />
+              <line x1="350" y1="70" x2="520" y2="70" stroke="rgba(251,191,36,0.35)" stroke-width="2" stroke-dasharray="6 4" />
+              <line x1="120" y1="110" x2="520" y2="165" stroke="rgba(34,211,238,0.35)" stroke-width="2" />
+
+              <!-- Traveling packet circle -->
+              <circle id="packet-anim" cx="120" cy="110" r="7" fill="#34d399" opacity="0" />
+
+              <!-- Nodes -->
+              <g transform="translate(20,76)">
+                <rect width="120" height="68" rx="10" fill="#101e1a" stroke="#34d399" stroke-width="1.5" />
+                <text x="60" y="29" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">Dual Client</text>
+                <text x="60" y="48" text-anchor="middle" fill="#86a39a" font-size="10" font-family="JetBrains Mono">TCP / UDP CLI</text>
+              </g>
+
+              <g transform="translate(250,36)">
+                <rect width="136" height="68" rx="10" fill="#101e1a" stroke="#fbbf24" stroke-width="1.5" />
+                <text x="68" y="29" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">Caching Proxy</text>
+                <text x="68" y="48" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="JetBrains Mono">127.0.0.1:8888</text>
+              </g>
+
+              <g transform="translate(490,36)">
+                <rect width="130" height="68" rx="10" fill="#101e1a" stroke="#34d399" stroke-width="1.5" />
+                <text x="65" y="29" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">HTTP Server</text>
+                <text x="65" y="48" text-anchor="middle" fill="#34d399" font-size="10" font-family="JetBrains Mono">127.0.0.1:8080</text>
+              </g>
+
+              <g transform="translate(490,130)">
+                <rect width="130" height="68" rx="10" fill="#101e1a" stroke="#22d3ee" stroke-width="1.5" />
+                <text x="65" y="29" text-anchor="middle" fill="#ecfdf5" font-size="12" font-weight="700">UDP Echo</text>
+                <text x="65" y="48" text-anchor="middle" fill="#22d3ee" font-size="10" font-family="JetBrains Mono">127.0.0.1:9090</text>
+              </g>
+            </svg>
+          </div>
+
+          <div style="margin-top:14px;" class="lat-bars">
+            <div class="lat-row">
+              <div style="display:flex;justify-content:space-between;"><span>Cache HIT Latency</span><strong class="mono" style="color:var(--green);" id="lat-hit">0.8 ms</strong></div>
+              <div class="lat-track"><div class="lat-fill" style="width:6%;background:var(--green);"></div></div>
+            </div>
+            <div class="lat-row">
+              <div style="display:flex;justify-content:space-between;"><span>Upstream TCP/HTTP Latency</span><strong class="mono" style="color:var(--amber);" id="lat-miss">42.0 ms</strong></div>
+              <div class="lat-track"><div class="lat-fill" style="width:84%;background:var(--amber);"></div></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-title"><span>Request Builder (Dual-Mode Client)</span></div>
+          <div class="req-form">
+            <div class="req-row">
+              <select id="req-proto">
+                <option value="HTTP">TCP/HTTP</option>
+                <option value="UDP">UDP</option>
+              </select>
+              <select id="req-route">
+                <option value="/">GET /</option>
+                <option value="/api/status">GET /api/status</option>
+                <option value="/api/metrics">GET /api/metrics</option>
+                <option value="/docs">GET /docs</option>
+                <option value="/missing">GET /missing (404)</option>
+              </select>
+            </div>
+            <input type="text" id="udp-payload" value="PING network-proxy-suite" placeholder="UDP datagram message" style="display:none;" />
+            <div class="check-row">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="no-cache" />
+                <span>Bypass Cache (no-cache)</span>
+              </label>
+              <span class="mono">TTL: <strong id="ttl-val">30</strong>s</span>
+            </div>
+            <input type="range" id="ttl-slider" min="10" max="60" value="30" style="accent-color:var(--green);" />
+            <div class="btn-row">
+              <button class="btn" id="send-btn">Send Packet</button>
+              <button class="btn-ghost" id="burst-btn">Burst 3&times;</button>
+              <button class="btn-ghost" id="purge-btn">Purge Cache</button>
+            </div>
+          </div>
+
+          <div style="margin-top:18px;">
+            <div class="card-title"><span>TTL Cache Store</span></div>
+            <div class="table-wrap" style="max-height:150px;">
+              <table>
+                <thead><tr><th>Key</th><th>Hits</th><th>TTL</th><th></th></tr></thead>
+                <tbody id="cache-body"><tr><td colspan="4" style="color:var(--muted);">Cache empty</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Wireshark-style Capture Log & Inspector -->
+      <section class="card">
+        <div class="card-title">
+          <span>Wireshark-Style Packet Capture</span>
+          <button class="btn-ghost" id="clear-log-btn">Clear Log</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Time</th><th>Protocol</th><th>Target / Route</th><th>Result</th><th>Latency</th><th>Size</th></tr>
+            </thead>
+            <tbody id="pkt-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="inspector-grid">
+        <article class="card">
+          <div class="card-title"><span>Selected Packet Headers &amp; Payload</span></div>
+          <pre class="code-box" id="pkt-detail">Click any row in the packet capture table to inspect raw HTTP headers, payload, and caching metadata.</pre>
+        </article>
+
+        <article class="card">
+          <div class="card-title"><span>Python Socket Architecture</span></div>
+          <div class="tabs" id="code-tabs">
+            <button class="tab active" data-src="proxy">caching_proxy.py</button>
+            <button class="tab" data-src="http">tcp_http_server.py</button>
+            <button class="tab" data-src="udp">udp_echo_server.py</button>
+            <button class="tab" data-src="client">dual_client.py</button>
+          </div>
+          <pre class="code-box" id="src-viewer"></pre>
+        </article>
+      </section>
+    </main>
+
     <script>
-      let cached = false;
-      const term = document.getElementById('term');
-      const log = (line) => { term.textContent += line + '\n'; term.scrollTop = term.scrollHeight; };
-      window.simTcp = () => {
-        if (!cached) {
-          log('[PROXY MISS] GET / HTTP/1.1 -> forwarding to 127.0.0.1:8080');
-          log('[TCP/HTTP] 200 OK (served from upstream, cached for 30s)');
-          cached = true;
-        } else {
-          log('[PROXY HIT] GET / HTTP/1.1 -> 200 OK (0.4ms from TTL cache)');
+      const ROUTES = {
+        '/': { status: '200 OK', bytes: 248, body: '<h1>Python TCP/HTTP Web Server</h1><p>Served over raw sockets.</p>' },
+        '/api/status': { status: '200 OK', bytes: 112, body: '{"server":"online","threads":5,"protocol":"HTTP/1.1"}' },
+        '/api/metrics': { status: '200 OK', bytes: 164, body: '{"connections":12,"avg_rtt_ms":38.4,"cache_ttl":30}' },
+        '/docs': { status: '200 OK', bytes: 310, body: '<h2>Suite Docs</h2><ul><li>TCP/HTTP :8080</li><li>Proxy :8888</li><li>UDP :9090</li></ul>' },
+        '/missing': { status: '404 Not Found', bytes: 84, body: '{"error":"Resource not found"}' },
+      };
+
+      const SOURCES = {
+        proxy: `with cache_lock:\n    cached = cache.get(first_line)\n    if cached and (now - cached[0]) < CACHE_TTL:\n        client_sock.sendall(cached[1])  # PROXY HIT\n        return\n\nwith socket.socket(AF_INET, SOCK_STREAM) as upstream:\n    upstream.connect((TARGET_HOST, TARGET_PORT))\n    upstream.sendall(raw_req)\n    full_response = recv_all(upstream)\n\nwith cache_lock:\n    cache[first_line] = (now, full_response)`,
+        http: `def handle_client(conn, addr):\n    request = conn.recv(4096).decode("utf-8", errors="ignore")\n    response = (\n        b"HTTP/1.1 200 OK\\r\\n"\n        b"Content-Type: text/html; charset=utf-8\\r\\n"\n        + f"Content-Length: {len(HTML_BODY)}\\r\\n".encode()\n        + b"Connection: close\\r\\n\\r\\n" + HTML_BODY\n    )\n    conn.sendall(response)`,
+        udp: `with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:\n    s.bind(("127.0.0.1", 9090))\n    while True:\n        data, addr = s.recvfrom(4096)\n        s.sendto(data, addr)  # Instant datagram echo`,
+        client: `if args.mode == "tcp":\n    s.connect((host, port))\n    s.sendall(b"GET / HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n")\n    print(s.recv(4096).decode())\nelse:\n    s.sendto(msg.encode(), (host, port))\n    data, _ = s.recvfrom(4096)`,
+      };
+
+      let packets = [];
+      let cache = new Map();
+      let hits = 0;
+      let misses = 0;
+      let ttl = 30;
+      let seq = 1;
+
+      function animatePacket(kind) {
+        const dot = document.getElementById('packet-anim');
+        const status = document.getElementById('topo-status');
+        dot.setAttribute('opacity', '1');
+        dot.setAttribute('fill', kind === 'HIT' ? '#34d399' : kind === 'UDP' ? '#22d3ee' : '#fbbf24');
+        status.textContent = kind === 'HIT' ? 'Proxy HIT (cached response)' : kind === 'UDP' ? 'UDP Datagram -> Echo :9090' : 'Proxy MISS -> Upstream :8080';
+
+        const waypoints = kind === 'UDP'
+          ? [[120, 110], [520, 165], [120, 110]]
+          : kind === 'HIT'
+            ? [[120, 110], [290, 70], [120, 110]]
+            : [[120, 110], [290, 70], [520, 70], [290, 70], [120, 110]];
+
+        let step = 0;
+        const timer = setInterval(() => {
+          const [x, y] = waypoints[step];
+          dot.setAttribute('cx', x);
+          dot.setAttribute('cy', y);
+          step += 1;
+          if (step >= waypoints.length) {
+            clearInterval(timer);
+            setTimeout(() => dot.setAttribute('opacity', '0'), 250);
+          }
+        }, 160);
+      }
+
+      function renderStats() {
+        const total = packets.length;
+        const httpTotal = hits + misses;
+        const rate = httpTotal ? Math.round((hits / httpTotal) * 100) : 0;
+        document.getElementById('kpi-total').textContent = total;
+        document.getElementById('kpi-hit-rate').textContent = `${rate}%`;
+        document.getElementById('kpi-hits-sub').textContent = `${hits} hits / ${misses} misses`;
+        document.getElementById('kpi-saved').textContent = hits ? `${Math.round(hits * 41.2)} ms` : '0 ms';
+        document.getElementById('kpi-cache-count').textContent = cache.size;
+      }
+
+      function renderCache() {
+        const now = Date.now();
+        for (const [k, v] of cache.entries()) {
+          if (v.expires <= now) cache.delete(k);
         }
+        const tbody = document.getElementById('cache-body');
+        if (!cache.size) {
+          tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">Cache empty</td></tr>';
+          renderStats();
+          return;
+        }
+        tbody.innerHTML = [...cache.entries()].map(([k, v]) => {
+          const rem = Math.max(0, Math.ceil((v.expires - now) / 1000));
+          return `<tr><td class="mono">${k}</td><td>${v.hits}</td><td class="mono" style="color:var(--amber);">${rem}s</td><td><button class="btn-ghost" style="padding:2px 6px;font-size:0.7rem;" data-evict="${k}">Evict</button></td></tr>`;
+        }).join('');
+        renderStats();
+      }
+
+      function renderPackets() {
+        const tbody = document.getElementById('pkt-body');
+        tbody.innerHTML = [...packets].reverse().map((p) => `
+          <tr data-pid="${p.id}">
+            <td class="mono">${p.id}</td>
+            <td class="mono">${p.time}</td>
+            <td><span class="pill ${p.proto === 'UDP' ? 'p-udp' : 'p-hit'}">${p.proto}</span></td>
+            <td class="mono">${p.target}</td>
+            <td><span class="pill ${p.badgeClass}">${p.result}</span></td>
+            <td class="mono">${p.latency} ms</td>
+            <td class="mono">${p.size} B</td>
+          </tr>
+        `).join('');
+      }
+
+      function sendPacket() {
+        const proto = document.getElementById('req-proto').value;
+        const time = new Date().toLocaleTimeString([], { hour12: false });
+
+        if (proto === 'UDP') {
+          const msg = document.getElementById('udp-payload').value || 'PING';
+          const pkt = {
+            id: seq++, time, proto: 'UDP', target: `127.0.0.1:9090`,
+            result: 'ECHO OK', badgeClass: 'p-udp',
+            latency: (2.1 + Math.random() * 2).toFixed(1), size: msg.length,
+            raw: `UDP Datagram -> 127.0.0.1:9090\nLength: ${msg.length} bytes\nPayload: "${msg}"\nResponse: "${msg}" (Echoed successfully)`,
+          };
+          packets.push(pkt);
+          animatePacket('UDP');
+        } else {
+          const route = document.getElementById('req-route').value;
+          const noCache = document.getElementById('no-cache').checked;
+          const key = `GET ${route}`;
+          const info = ROUTES[route];
+          const now = Date.now();
+          const entry = cache.get(key);
+          const isHit = !noCache && entry && entry.expires > now;
+
+          if (isHit) {
+            entry.hits += 1;
+            hits += 1;
+            packets.push({
+              id: seq++, time, proto: 'HTTP', target: key,
+              result: `HIT (${info.status.split(' ')[0]})`, badgeClass: 'p-hit',
+              latency: (0.6 + Math.random() * 0.6).toFixed(1), size: info.bytes,
+              raw: `GET ${route} HTTP/1.1\nHost: 127.0.0.1:8888\nX-Proxy-Cache: HIT\n\nHTTP/1.1 ${info.status}\nContent-Length: ${info.bytes}\n\n${info.body}`,
+            });
+            animatePacket('HIT');
+          } else {
+            misses += 1;
+            if (!noCache && info.status.startsWith('200')) {
+              cache.set(key, { expires: now + ttl * 1000, hits: 0 });
+            }
+            const err = info.status.startsWith('404');
+            packets.push({
+              id: seq++, time, proto: 'HTTP', target: key,
+              result: err ? 'MISS (404)' : 'MISS (200)', badgeClass: err ? 'p-err' : 'p-miss',
+              latency: (36 + Math.random() * 14).toFixed(1), size: info.bytes,
+              raw: `GET ${route} HTTP/1.1\nHost: 127.0.0.1:8888\nX-Proxy-Cache: MISS (Forwarded to :8080)\nCache-Control: ${noCache ? 'no-cache' : `max-age=${ttl}`}\n\nHTTP/1.1 ${info.status}\nContent-Length: ${info.bytes}\n\n${info.body}`,
+            });
+            animatePacket('MISS');
+          }
+        }
+        renderPackets();
+        renderCache();
+      }
+
+      document.getElementById('req-proto').onchange = (e) => {
+        const isUdp = e.target.value === 'UDP';
+        document.getElementById('req-route').style.display = isUdp ? 'none' : 'block';
+        document.getElementById('udp-payload').style.display = isUdp ? 'block' : 'none';
       };
-      window.resetCache = () => { cached = false; log('[PROXY] Cache cleared.'); };
-      window.simUdp = () => {
-        const m = document.getElementById('udp-msg').value || 'Ping';
-        log(`[UDP] Sent to 127.0.0.1:9090 -> Echo: "${m}"`);
+      document.getElementById('ttl-slider').oninput = (e) => {
+        ttl = +e.target.value;
+        document.getElementById('ttl-val').textContent = ttl;
       };
+      document.getElementById('send-btn').onclick = sendPacket;
+      document.getElementById('burst-btn').onclick = () => { sendPacket(); setTimeout(sendPacket, 260); setTimeout(sendPacket, 520); };
+      document.getElementById('purge-btn').onclick = () => { cache.clear(); renderCache(); };
+      document.getElementById('clear-log-btn').onclick = () => { packets = []; hits = 0; misses = 0; renderPackets(); renderStats(); };
+      document.getElementById('cache-body').onclick = (e) => {
+        const k = e.target.dataset.evict;
+        if (k) { cache.delete(k); renderCache(); }
+      };
+      document.getElementById('pkt-body').onclick = (e) => {
+        const row = e.target.closest('tr[data-pid]');
+        if (!row) return;
+        const p = packets.find((x) => x.id === +row.dataset.pid);
+        if (p) document.getElementById('pkt-detail').textContent = p.raw;
+        document.querySelectorAll('#pkt-body tr').forEach((r) => r.classList.toggle('selected', r === row));
+      };
+
+      document.getElementById('code-tabs').onclick = (e) => {
+        if (!e.target.dataset.src) return;
+        document.querySelectorAll('#code-tabs .tab').forEach((t) => t.classList.toggle('active', t === e.target));
+        document.getElementById('src-viewer').textContent = SOURCES[e.target.dataset.src];
+      };
+      document.getElementById('src-viewer').textContent = SOURCES.proxy;
+
+      setInterval(renderCache, 1000);
+      // Seed 2 initial demo packets so the console opens alive
+      sendPacket();
+      setTimeout(sendPacket, 450);
     </script>
   </body>
 </html>
