@@ -202,12 +202,12 @@
 
           <div style="margin-top:14px;" class="lat-bars">
             <div class="lat-row">
-              <div style="display:flex;justify-content:space-between;"><span>Cache HIT Latency</span><strong class="mono" style="color:var(--green);" id="lat-hit">0.8 ms</strong></div>
-              <div class="lat-track"><div class="lat-fill" style="width:6%;background:var(--green);"></div></div>
+              <div style="display:flex;justify-content:space-between;"><span>Cache HIT Latency</span><strong class="mono" style="color:var(--green);" id="lat-hit">—</strong></div>
+              <div class="lat-track"><div class="lat-fill" id="lat-hit-bar" style="width:0%;background:var(--green);transition:width 0.3s;"></div></div>
             </div>
             <div class="lat-row">
-              <div style="display:flex;justify-content:space-between;"><span>Upstream TCP/HTTP Latency</span><strong class="mono" style="color:var(--amber);" id="lat-miss">42.0 ms</strong></div>
-              <div class="lat-track"><div class="lat-fill" style="width:84%;background:var(--amber);"></div></div>
+              <div style="display:flex;justify-content:space-between;"><span>Upstream TCP/HTTP Latency</span><strong class="mono" style="color:var(--amber);" id="lat-miss">—</strong></div>
+              <div class="lat-track"><div class="lat-fill" id="lat-miss-bar" style="width:0%;background:var(--amber);transition:width 0.3s;"></div></div>
             </div>
           </div>
         </article>
@@ -240,6 +240,7 @@
             <div class="btn-row">
               <button class="btn" id="send-btn">Send Packet</button>
               <button class="btn-ghost" id="burst-btn">Burst 3&times;</button>
+              <button class="btn-ghost" id="auto-btn">Auto Traffic</button>
               <button class="btn-ghost" id="purge-btn">Purge Cache</button>
             </div>
           </div>
@@ -260,7 +261,10 @@
       <section class="card">
         <div class="card-title">
           <span>Wireshark-Style Packet Capture</span>
-          <button class="btn-ghost" id="clear-log-btn">Clear Log</button>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-ghost" id="export-log-btn">Export JSON</button>
+            <button class="btn-ghost" id="clear-log-btn">Clear Log</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -344,11 +348,28 @@
         const total = packets.length;
         const httpTotal = hits + misses;
         const rate = httpTotal ? Math.round((hits / httpTotal) * 100) : 0;
+        const hitPkts = packets.filter((p) => p.result.startsWith('HIT'));
+        const missPkts = packets.filter((p) => p.result.startsWith('MISS'));
+        const avgHit = hitPkts.length ? hitPkts.reduce((a, b) => a + parseFloat(b.latency), 0) / hitPkts.length : 0;
+        const avgMiss = missPkts.length ? missPkts.reduce((a, b) => a + parseFloat(b.latency), 0) / missPkts.length : 0;
+        const savedMs = hitPkts.length && missPkts.length ? Math.round(hitPkts.length * (avgMiss - avgHit)) : 0;
+
         document.getElementById('kpi-total').textContent = total;
         document.getElementById('kpi-hit-rate').textContent = `${rate}%`;
         document.getElementById('kpi-hits-sub').textContent = `${hits} hits / ${misses} misses`;
-        document.getElementById('kpi-saved').textContent = hits ? `${Math.round(hits * 41.2)} ms` : '0 ms';
+        document.getElementById('kpi-saved').textContent = `${savedMs} ms`;
         document.getElementById('kpi-cache-count').textContent = cache.size;
+
+        const maxL = Math.max(avgMiss, avgHit, 1);
+        document.getElementById('lat-hit').textContent = hitPkts.length ? `${avgHit.toFixed(1)} ms` : '—';
+        document.getElementById('lat-miss').textContent = missPkts.length ? `${avgMiss.toFixed(1)} ms` : '—';
+        document.getElementById('lat-hit-bar').style.width = hitPkts.length ? `${Math.max(4, Math.round((avgHit / maxL) * 100))}%` : '0%';
+        document.getElementById('lat-miss-bar').style.width = missPkts.length ? `${Math.round((avgMiss / maxL) * 100)}%` : '0%';
+      }
+
+      function toHexPreview(str) {
+        const bytes = str.slice(0, 32).split('').map((ch) => ch.charCodeAt(0).toString(16).padStart(2, '0'));
+        return bytes.join(' ') + (str.length > 32 ? ' ...' : '');
       }
 
       function renderCache() {
@@ -457,8 +478,35 @@
         const row = e.target.closest('tr[data-pid]');
         if (!row) return;
         const p = packets.find((x) => x.id === +row.dataset.pid);
-        if (p) document.getElementById('pkt-detail').textContent = p.raw;
+        if (p) document.getElementById('pkt-detail').textContent = `${p.raw}\n\n--- HEX PREVIEW ---\n${toHexPreview(p.raw)}`;
         document.querySelectorAll('#pkt-body tr').forEach((r) => r.classList.toggle('selected', r === row));
+      };
+      document.getElementById('export-log-btn').onclick = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(packets, null, 2)], { type: 'application/json' }));
+        a.download = 'netsuite-capture.json';
+        a.click();
+      };
+      let autoTimer = null;
+      document.getElementById('auto-btn').onclick = (e) => {
+        if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+          e.target.textContent = 'Auto Traffic';
+          return;
+        }
+        e.target.textContent = 'Stop Auto';
+        autoTimer = setInterval(() => {
+          const isUdp = Math.random() < 0.3;
+          document.getElementById('req-proto').value = isUdp ? 'UDP' : 'HTTP';
+          document.getElementById('req-route').style.display = isUdp ? 'none' : 'block';
+          document.getElementById('udp-payload').style.display = isUdp ? 'block' : 'none';
+          if (!isUdp) {
+            const keys = Object.keys(ROUTES);
+            document.getElementById('req-route').value = keys[Math.floor(Math.random() * keys.length)];
+          }
+          sendPacket();
+        }, 1600);
       };
 
       document.getElementById('code-tabs').onclick = (e) => {
